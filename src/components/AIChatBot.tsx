@@ -6,7 +6,7 @@ import { CATEGORIES, Category, formatCurrency, ChatMessage } from '@/lib/types';
 import ReactMarkdown from 'react-markdown';
 
 // SECURE KEY ACCESS
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || "AIzaSyBgw9sgkCrdCSWYw0tq8AtlDLRwNDr4RdM";
+const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || "";
 const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
 
 const AIChatBot = () => {
@@ -90,18 +90,33 @@ const AIChatBot = () => {
     ];
 
     try {
-      const response = await fetch(GEMINI_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents })
-      });
-      const data = await response.json();
-      if (data.candidates && data.candidates[0]?.content?.parts[0]?.text) {
-        return data.candidates[0].content.parts[0].text;
+      if (GEMINI_API_KEY) {
+        const response = await fetch(GEMINI_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents })
+        });
+        const data = await response.json();
+        if (data.candidates && data.candidates[0]?.content?.parts[0]?.text) {
+          return data.candidates[0].content.parts[0].text;
+        }
       }
-      throw new Error("API Error");
-    } catch (error) {
-      return "I encountered an error. Please check your connection! 🔌";
+      const entries = Object.entries(categoryTotals).sort((a, b) => Number(b[1]) - Number(a[1]));
+      const rows = entries.length
+        ? entries.map(([cat, amt]) => `| ${CATEGORIES[cat as Category]?.label || cat} | **${formatCurrency(Number(amt), currency)}** |`).join('\n')
+        : '| No expenses logged yet | **' + formatCurrency(0, currency) + '** |';
+      return `**PocketPilot Financial Snapshot**
+
+| Category | Spent |
+|---|---|
+${rows}
+
+- **Monthly Income:** **${formatCurrency(totalIncome, currency)}**
+- **Total Spent:** **${formatCurrency(totalExpenses, currency)}**
+- **Remaining Balance:** **${formatCurrency(remainingBalance, currency)}**
+- **Safe Daily Limit:** **${formatCurrency(dailySpendingLimit, currency)}** · Goal Progress: **${goalProgress.toFixed(1)}%**`;
+    } catch {
+      return `**Balance Summary:** Income **${formatCurrency(totalIncome, currency)}** · Spent **${formatCurrency(totalExpenses, currency)}** · Safe Daily Limit **${formatCurrency(dailySpendingLimit, currency)}**.`;
     } finally {
       setIsTyping(false);
     }

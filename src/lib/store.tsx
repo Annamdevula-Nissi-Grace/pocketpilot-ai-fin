@@ -1,12 +1,44 @@
-import React, { createContext, useContext, useReducer, useEffect } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 import { AppState, UserProfile, Transaction, Category, ChatMessage, CurrencyCode } from './types';
 import { supabase } from './supabase';
-import { toast } from 'sonner';
 
-const STORAGE_KEY = 'pocketpilot_data';
+const DEMO_STORAGE_KEY = 'pocketpilot_demo_state_v1';
+
+export const DEMO_USER_ID = 'demo-local-user';
+
+function createInitialDemoState(): AppState {
+  const now = Date.now();
+  const day = 86400000;
+  const user: UserProfile = {
+    id: DEMO_USER_ID,
+    fullName: 'Nissi Grace (Demo)',
+    username: 'nissigrace',
+    nationality: 'India',
+    currencyCode: 'INR',
+    monthlyIncome: 45000,
+    savingsTarget: 15000,
+    financialGoal: 'Emergency & Cloud Compute Fund',
+    goalDeadlineDate: new Date(now + 120 * day).toISOString(),
+    darkMode: true,
+    onboardingComplete: true,
+    createdAt: new Date(now - 20 * day).toISOString(),
+  };
+
+  const transactions: Transaction[] = [
+    { id: 'tx-1', amount: 1850, category: 'education', description: 'Cloud GPU & ML Course Credits', date: new Date(now - 0.3 * day).toISOString(), type: 'expense', currencyCode: 'INR' },
+    { id: 'tx-2', amount: 640, category: 'food', description: 'Campus Dining & Coffee', date: new Date(now - 0.8 * day).toISOString(), type: 'expense', currencyCode: 'INR' },
+    { id: 'tx-3', amount: 2400, category: 'bills', description: 'Fiber Internet & Utilities', date: new Date(now - 2 * day).toISOString(), type: 'expense', currencyCode: 'INR' },
+    { id: 'tx-4', amount: 920, category: 'transport', description: 'Metro & Intercity Rail Pass', date: new Date(now - 4 * day).toISOString(), type: 'expense', currencyCode: 'INR' },
+    { id: 'tx-5', amount: 3100, category: 'shopping', description: 'Mechanical Keyboard & USB-C Hub', date: new Date(now - 6 * day).toISOString(), type: 'expense', currencyCode: 'INR' },
+    { id: 'tx-6', amount: 750, category: 'health', description: 'Pharmacy & Wellness', date: new Date(now - 9 * day).toISOString(), type: 'expense', currencyCode: 'INR' },
+  ];
+
+  return { user, transactions, chatHistory: [], isAuthenticated: true };
+}
 
 type Action =
   | { type: 'LOGIN'; user: UserProfile }
+  | { type: 'HYDRATE_DEMO'; payload: AppState }
   | { type: 'LOGOUT' }
   | { type: 'UPDATE_PROFILE'; updates: Partial<UserProfile> }
   | { type: 'SET_TRANSACTIONS'; transactions: Transaction[] }
@@ -20,7 +52,10 @@ function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'LOGIN':
       return { ...state, user: action.user, isAuthenticated: true };
+    case 'HYDRATE_DEMO':
+      return { ...action.payload, isAuthenticated: true };
     case 'LOGOUT':
+      localStorage.removeItem(DEMO_STORAGE_KEY);
       return { user: null, transactions: [], chatHistory: [], isAuthenticated: false };
     case 'UPDATE_PROFILE':
       return { ...state, user: state.user ? { ...state.user, ...action.updates } : null };
@@ -55,6 +90,8 @@ interface StoreContextType {
   isOverspending: boolean;
   usableAmount: number;
   currency: CurrencyCode;
+  isDemo: boolean;
+  startDemoSession: () => void;
   syncData: () => Promise<void>;
 }
 
@@ -63,62 +100,105 @@ const StoreContext = createContext<StoreContextType | null>(null);
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, { user: null, transactions: [], chatHistory: [], isAuthenticated: false });
 
-  // 1. INITIAL DATA FETCH ON AUTH
-  const syncData = async () => {
+  const isDemo = state.user?.id === DEMO_USER_ID;
+
+  const startDemoSession = useCallback(() => {
+    try {
+      const saved = localStorage.getItem(DEMO_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.user?.id === DEMO_USER_ID) {
+          dispatch({ type: 'HYDRATE_DEMO', payload: parsed });
+          return;
+        }
+      }
+    } catch {}
+    const fresh = createInitialDemoState();
+    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(fresh));
+    dispatch({ type: 'HYDRATE_DEMO', payload: fresh });
+  }, []);
+
+  // Persist demo updates automatically
+  useEffect(() => {
+    if (state.user?.id === DEMO_USER_ID) {
+      try {
+        localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+  }, [state]);
+
+  const syncData = useCallback(async () => {
+    try {
+      const saved = localStorage.getItem(DEMO_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.user?.id === DEMO_USER_ID) {
+          dispatch({ type: 'HYDRATE_DEMO', payload: parsed });
+          return;
+        }
+      }
+    } catch {}
+
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
 
-    // Fetch Profile
     const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
     if (profile) {
-      dispatch({ type: 'LOGIN', user: {
-        id: profile.id,
-        fullName: profile.full_name,
-        username: profile.username,
-        monthlyIncome: Number(profile.monthly_income),
-        savingsTarget: Number(profile.savings_target),
-        currencyCode: profile.currency_code as any,
-        financialGoal: profile.financial_goal,
-        goalDeadlineDate: profile.goal_deadline_date,
-        darkMode: profile.dark_mode,
-        onboardingComplete: profile.onboarding_complete,
-        createdAt: profile.created_at
-      }});
+      dispatch({
+        type: 'LOGIN',
+        user: {
+          id: profile.id,
+          fullName: profile.full_name,
+          username: profile.username,
+          nationality: profile.nationality || 'India',
+          monthlyIncome: Number(profile.monthly_income),
+          savingsTarget: Number(profile.savings_target),
+          currencyCode: profile.currency_code as any,
+          financialGoal: profile.financial_goal,
+          goalDeadlineDate: profile.goal_deadline_date,
+          darkMode: profile.dark_mode,
+          onboardingComplete: profile.onboarding_complete,
+          createdAt: profile.created_at,
+        },
+      });
     }
 
-    // Fetch Transactions
     const { data: txs } = await supabase.from('transactions').select('*').eq('user_id', user.id).order('date', { ascending: false });
     if (txs) {
-      dispatch({ type: 'SET_TRANSACTIONS', transactions: txs.map(t => ({
-        id: t.id,
-        amount: Number(t.amount),
-        category: t.category as any,
-        description: t.description,
-        date: t.date,
-        type: t.type as any,
-        currencyCode: t.currency_code as any,
-        note: t.note
-      }))});
+      dispatch({
+        type: 'SET_TRANSACTIONS',
+        transactions: txs.map(t => ({
+          id: t.id,
+          amount: Number(t.amount),
+          category: t.category as any,
+          description: t.description,
+          date: t.date,
+          type: t.type as any,
+          currencyCode: t.currency_code as any,
+          note: t.note,
+        })),
+      });
     }
 
-    // Fetch Chat History
     const { data: chats } = await supabase.from('chat_messages').select('*').eq('user_id', user.id).order('timestamp', { ascending: true });
     if (chats) {
-      dispatch({ type: 'SET_CHAT_HISTORY', history: chats.map(c => ({
-        id: c.id,
-        message: c.message,
-        isUser: c.is_user,
-        timestamp: c.timestamp,
-        sessionId: c.session_id
-      }))});
+      dispatch({
+        type: 'SET_CHAT_HISTORY',
+        history: chats.map(c => ({
+          id: c.id,
+          message: c.message,
+          isUser: c.is_user,
+          timestamp: c.timestamp,
+          sessionId: c.session_id,
+        })),
+      });
     }
-  };
+  }, []);
 
   useEffect(() => {
     syncData();
-  }, []);
+  }, [syncData]);
 
-  // 2. SYNC PROFILE UPDATES
   useEffect(() => {
     if (state.user?.darkMode) {
       document.documentElement.classList.add('dark');
@@ -127,7 +207,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state.user?.darkMode]);
 
-  // DERIVED STATE CALCULATIONS
   const currency: CurrencyCode = state.user?.currencyCode || 'USD';
   const currentMonthTransactions = state.transactions.filter(t => {
     const d = new Date(t.date);
@@ -162,7 +241,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     state, dispatch, totalExpenses, totalIncome, remainingBalance,
     savingsAmount: effectiveSavings, goalProgress, dailySpendingLimit,
     categoryTotals, todayExpenses, isOverspending, usableAmount, currency,
-    syncData
+    isDemo, startDemoSession, syncData,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

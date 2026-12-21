@@ -9,13 +9,18 @@ import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 
 const Transactions = () => {
-  const { state, dispatch, currency } = useStore();
+  const { state, dispatch, currency, isDemo } = useStore();
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState('');
   const [filterCat, setFilterCat] = useState<Category | 'all'>('all');
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const handleDelete = async (id: string) => {
+    if (isDemo) {
+      dispatch({ type: 'DELETE_TRANSACTION', id });
+      toast.success('Transaction deleted');
+      return;
+    }
     setDeletingId(id);
     try {
       const { error } = await supabase.from('transactions').delete().eq('id', id);

@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 
 const Profile = () => {
-  const { state, dispatch, currency, syncData } = useStore();
+  const { state, dispatch, currency, isDemo } = useStore();
   const navigate = useNavigate();
   const user = state.user!;
 
@@ -30,12 +30,13 @@ const Profile = () => {
     };
 
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update(updates)
-        .eq('id', user.id);
-
-      if (error) throw error;
+      if (!isDemo) {
+        const { error } = await supabase
+          .from('profiles')
+          .update(updates)
+          .eq('id', user.id);
+        if (error) throw error;
+      }
 
       dispatch({ type: 'UPDATE_PROFILE', updates: {
         monthlyIncome: Number(income),

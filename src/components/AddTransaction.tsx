@@ -11,11 +11,11 @@ interface AddTransactionProps {
   onClose: () => void;
 }
 
-const GEMINI_API_KEY = "AIzaSyBgw9sgkCrdCSWYw0tq8AtlDLRwNDr4RdM";
+const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || "";
 const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
 
 const AddTransaction = ({ open, onClose }: AddTransactionProps) => {
-  const { state, dispatch, currency } = useStore();
+  const { state, dispatch, currency, isDemo } = useStore();
   const [type, setType] = useState<'expense' | 'income'>('expense');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -30,6 +30,20 @@ const AddTransaction = ({ open, onClose }: AddTransactionProps) => {
     if (!file || !state.user) return;
 
     setIsAnalyzing(true);
+    if (isDemo || !GEMINI_API_KEY) {
+      const base = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      const numMatch = base.match(/(\d+(?:\.\d{1,2})?)/);
+      setAmount(numMatch ? numMatch[1] : '450');
+      const lower = base.toLowerCase();
+      if (lower.includes('uber') || lower.includes('metro') || lower.includes('cab')) setCategory('transport');
+      else if (lower.includes('book') || lower.includes('course')) setCategory('education');
+      else if (lower.includes('bill') || lower.includes('wifi')) setCategory('bills');
+      else setCategory('food');
+      setDescription(base.length > 2 ? base : 'Scanned Receipt');
+      setIsAnalyzing(false);
+      toast.success('Receipt parsed locally in Demo Mode!');
+      return;
+    }
     const fileExt = file.name.split('.').pop();
     const filePath = `${state.user.id}/${Date.now()}.${fileExt}`;
 
@@ -102,6 +116,13 @@ const AddTransaction = ({ open, onClose }: AddTransactionProps) => {
       currencyCode: currency,
     };
 
+    if (isDemo) {
+      dispatch({ type: 'ADD_TRANSACTION', transaction });
+      toast.success('Transaction saved in Demo Workspace!');
+      resetForm();
+      onClose();
+      return;
+    }
     try {
       const { error } = await supabase.from('transactions').insert([{
         user_id: state.user.id,

@@ -8,12 +8,18 @@ import { toast } from 'sonner';
 
 const SignIn = () => {
   const navigate = useNavigate();
-  const { dispatch, syncData } = useStore();
+  const { startDemoSession, syncData } = useStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const handleDemoLaunch = () => {
+    startDemoSession();
+    toast.success("Launched interactive demo workspace!");
+    navigate('/dashboard');
+  };
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +79,14 @@ const SignIn = () => {
           <h1 className="text-2xl font-bold font-display text-foreground">Welcome Back</h1>
           <p className="text-sm text-muted-foreground">Sign in to PocketPilot</p>
         </div>
+
+        <button
+          type="button"
+          onClick={handleDemoLaunch}
+          className="w-full rounded-2xl border border-primary/40 bg-primary/10 px-4 py-3.5 text-sm font-bold text-primary hover:bg-primary/15 transition-colors"
+        >
+          ⚡ Try Interactive Demo Workspace (No Sign-Up Needed)
+        </button>
 
         <form onSubmit={handleSignIn} className="w-full flex flex-col gap-4">
           {error && (

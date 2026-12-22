@@ -41,9 +41,10 @@ const SignIn = () => {
       toast.success("Welcome back!");
       navigate('/dashboard');
 
-    } catch (err: any) {
-      setError(err.message || 'Invalid email or password');
-      toast.error(err.message || "Failed to sign in");
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? errMsg : 'An unexpected error occurred';
+      setError(errMsg || 'Invalid email or password');
+      toast.error(errMsg || "Failed to sign in");
     } finally {
       setIsLoading(false);
     }
@@ -62,8 +63,9 @@ const SignIn = () => {
       });
       if (error) throw error;
       toast.success("Password reset link sent to your email!");
-    } catch (err: any) {
-      toast.error(err.message || "Could not send reset link");
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? errMsg : 'An unexpected error occurred';
+      toast.error(errMsg || "Could not send reset link");
     } finally {
       setIsLoading(false);
     }

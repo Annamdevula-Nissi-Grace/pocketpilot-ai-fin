@@ -48,8 +48,9 @@ const Profile = () => {
 
       toast.success("Profile updated in cloud!");
       setEditing(false);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to update profile");
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? errMsg : 'An unexpected error occurred';
+      toast.error(errMsg || "Failed to update profile");
     }
   };
 

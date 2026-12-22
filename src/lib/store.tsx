@@ -112,7 +112,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           return;
         }
       }
-    } catch {}
+    } catch { /* ignore storage errors */ }
     const fresh = createInitialDemoState();
     localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(fresh));
     dispatch({ type: 'HYDRATE_DEMO', payload: fresh });
@@ -123,7 +123,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (state.user?.id === DEMO_USER_ID) {
       try {
         localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(state));
-      } catch {}
+      } catch { /* ignore storage errors */ }
     }
   }, [state]);
 
@@ -137,7 +137,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           return;
         }
       }
-    } catch {}
+    } catch { /* ignore storage errors */ }
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
@@ -153,7 +153,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           nationality: profile.nationality || 'India',
           monthlyIncome: Number(profile.monthly_income),
           savingsTarget: Number(profile.savings_target),
-          currencyCode: profile.currency_code as any,
+          currencyCode: profile.currency_code as CurrencyCode,
           financialGoal: profile.financial_goal,
           goalDeadlineDate: profile.goal_deadline_date,
           darkMode: profile.dark_mode,
@@ -170,11 +170,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         transactions: txs.map(t => ({
           id: t.id,
           amount: Number(t.amount),
-          category: t.category as any,
+          category: t.category as Category,
           description: t.description,
           date: t.date,
-          type: t.type as any,
-          currencyCode: t.currency_code as any,
+          type: t.type as Transaction['type'],
+          currencyCode: t.currency_code as CurrencyCode,
           note: t.note,
         })),
       });

@@ -22,19 +22,6 @@ const Dashboard = () => {
   } = useStore();
   const [showAdd, setShowAdd] = useState(false);
 
-  // SAFETY GUARD: If state is loading or user is null, show a loader instead of crashing
-  if (!state.isAuthenticated) return <Navigate to="/signin" replace />;
-  if (!state.user) {
-    return (
-      <div className="min-h-screen bg-[#0A0A0B] flex flex-col items-center justify-center gap-4">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em]">Loading Profile...</p>
-      </div>
-    );
-  }
-
-  const user = state.user;
-
   const aiInsight = useMemo(() => {
     if (state.transactions.length === 0) return "Your financial flight is ready. Scan your first receipt to take off! 🦅";
     if (isOverspending) return "Daily limit exceeded! Skip the non-essentials today to stay on track for your goal. 📉";
@@ -67,6 +54,19 @@ const Dashboard = () => {
       return { name: dayName, amount };
     });
   }, [state.transactions]);
+
+  // SAFETY GUARD: If state is loading or user is null, show a loader instead of crashing
+  if (!state.isAuthenticated) return <Navigate to="/signin" replace />;
+  if (!state.user) {
+    return (
+      <div className="min-h-screen bg-[#0A0A0B] flex flex-col items-center justify-center gap-4">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        <p className="text-xs font-bold text-muted-foreground uppercase tracking-[0.2em]">Loading Profile...</p>
+      </div>
+    );
+  }
+
+  const user = state.user;
 
   const recentTransactions = state.transactions.slice(0, 5);
   const containerVariants = { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { staggerChildren: 0.06 } } };

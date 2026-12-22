@@ -45,13 +45,15 @@ const AIChatBot = () => {
       alert("Speech recognition is not supported in this browser.");
       return;
     }
-    const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).speechRecognition;
+    type SpeechRecCtor = new () => { lang: string; onstart: () => void; onend: () => void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; start: () => void };
+    const win = window as unknown as { webkitSpeechRecognition?: SpeechRecCtor; speechRecognition?: SpeechRecCtor };
+    const SpeechRecognition = win.webkitSpeechRecognition || win.speechRecognition;
     const recognition = new SpeechRecognition();
     recognition.lang = 'en-US';
     recognition.interimResults = false;
     recognition.onstart = () => setIsListening(true);
     recognition.onend = () => setIsListening(false);
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => {
       const transcript = event.results[0][0].transcript;
       setInput(transcript);
     };

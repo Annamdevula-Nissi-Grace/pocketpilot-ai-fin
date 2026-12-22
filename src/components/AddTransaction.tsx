@@ -86,7 +86,8 @@ const AddTransaction = ({ open, onClose }: AddTransactionProps) => {
         setDescription(result.description);
         toast.success("AI analyzed your receipt securely!");
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMsg = error instanceof Error ? errorMsg : 'Error';
       console.error("Secure OCR Error:", error);
       toast.error("Failed to scan receipt.");
     } finally {
@@ -140,8 +141,9 @@ const AddTransaction = ({ open, onClose }: AddTransactionProps) => {
       toast.success("Transaction saved!");
       resetForm();
       onClose();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to save");
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? errMsg : 'Error';
+      toast.error(errMsg || "Failed to save");
     }
   };
 

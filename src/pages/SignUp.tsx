@@ -83,9 +83,10 @@ const SignUp = () => {
       dispatch({ type: 'LOGIN', user: profile });
       navigate('/onboarding');
 
-    } catch (err: any) {
-      setErrors([err.message || 'An error occurred during sign up']);
-      toast.error(err.message || "Failed to create account");
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? errMsg : 'An unexpected error occurred';
+      setErrors([errMsg || 'An error occurred during sign up']);
+      toast.error(errMsg || "Failed to create account");
     } finally {
       setIsLoading(false);
     }

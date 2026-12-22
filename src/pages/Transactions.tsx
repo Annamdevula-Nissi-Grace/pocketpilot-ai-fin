@@ -27,7 +27,8 @@ const Transactions = () => {
       if (error) throw error;
       dispatch({ type: 'DELETE_TRANSACTION', id });
       toast.success("Transaction deleted");
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? errMsg : 'An unexpected error occurred';
       toast.error("Failed to delete");
     } finally {
       setDeletingId(null);
